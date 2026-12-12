@@ -23,7 +23,7 @@ button.on{background:var(--ac);border-color:var(--ac);color:#fff}
 button.danger{color:var(--warn);border-color:var(--warnbg);background:var(--warnbg)}
 button:disabled{opacity:.55;cursor:not-allowed}
 main{padding:10px 12px 40px;max-width:760px;margin:0 auto}
-.banner{background:var(--acbg);color:var(--ac);border-radius:10px;padding:9px 12px;font-size:13px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.banner{background:var(--acbg);color:var(--ac);border-radius:10px;padding:9px 12px;font-size:13px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer}
 .banner.warn{background:var(--warnbg);color:var(--warn)}
 .cnt{color:var(--mut);font-size:13px;margin:2px 2px 8px;display:flex;justify-content:space-between;align-items:center}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
@@ -61,7 +61,7 @@ textarea.mono{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
 </head>
 <body>
 <header>
- <h1>值班速查 <span><button id="sync" title="同步雲端資料">🔄</button> <button id="new">＋新增</button> <button id="cfg" title="API 設定">⚙️</button> <button id="theme">🌓</button></span></h1>
+ <h1>值班速查 <span><button id="sync" title="同步雲端資料">🔄</button> <button id="new" hidden>＋新增</button> <button id="cfg" title="連線設定">⚙️</button> <button id="theme">🌓</button></span></h1>
  <input id="q" type="search" placeholder="搜尋：指令、JCL 名稱、ABEND 碼、關鍵字…" autocomplete="off">
  <div class="tabs" id="tabs"></div>
 </header>
@@ -85,22 +85,21 @@ textarea.mono{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
 <div id="sdlg" class="modal" hidden>
  <div class="dh"><b>Google Sheets 連線設定</b><button id="sx">關閉</button></div>
  <label class="fl" for="s_url">Apps Script 網頁應用程式網址</label>
- <input class="fi" id="s_url" placeholder="https://script.google.com/macros/s/.../exec">
- <label class="fl" for="s_key">API 密碼（需與 Apps Script 內的 API_KEY 一致）</label>
- <input class="fi" id="s_key" type="password" placeholder="輸入專屬密碼">
+ <input class="fi" id="s_url" placeholder="https://script.google.com/macros/s/AKfycbzq0W1sPB_fFDkO2rN2jeGCqGz3i7uLAwc-CdlvAXuFC-txvRrJA-XOgIr7jR2lRJFGww/exec">
+ <label class="fl" for="s_key">團隊密碼（輸入查詢密碼僅供瀏覽，輸入管理密碼可新增與編輯）</label>
+ <input class="fi" id="s_key" type="password" placeholder="輸入查詢或管理密碼">
  <button id="ssave" class="on" style="display:block;width:100%;margin-top:14px;padding:11px">儲存設定並立即同步</button>
- <div class="hint">設定會儲存在目前瀏覽器的 localStorage 中，不會上傳至其他第三方伺服器。</div>
+ <div class="hint">密碼連續錯誤 5 次將鎖定 API 15 分鐘並寄出告警信。設定僅儲存於目前瀏覽器。</div>
 </div>
 
 <datalist id="tl"></datalist>
 <script>
-// ===== 可選：若想寫死網址與密碼（免在手機重複輸入），可直接填在這裡 =====
-const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzq0W1sPB_fFDkO2rN2jeGCqGz3i7uLAwc-CdlvAXuFC-txvRrJA-XOgIr7jR2lRJFGww/exec';
+// ===== 若想讓同事免貼網址，可將 /exec 網址填在 DEFAULT_API_URL（密碼請留空）=====
+const DEFAULT_API_URL = '';
 const DEFAULT_API_KEY = '';
 
-// 尚未設定 API 前的示範資料
 const DEMO_DATA = [
-  {id:'demo1',t:'cmd',title:'巨集指令重新生效（示範）',tags:['巨集','CTLG'],code:'CC K CTLG 將巨集指令重新讀取生效',desc:'將巨集指令重新讀取生效',note:'設定 Google Sheets API 後，此示範資料會自動被雲端資料取代'},
+  {id:'demo1',t:'cmd',title:'巨集指令重新生效（示範）',tags:['巨集','CTLG'],code:'CC K CTLG 將巨集指令重新讀取生效',desc:'將巨集指令重新讀取生效',note:'點上方提示列或右上角 ⚙️ 輸入密碼後，即會自動載入雲端資料'},
   {id:'demo2',t:'macro',title:'.DPSSAVE（示範）',tags:['DPSSAVE'],code:'*RJ BAT IL=CON00.IL ; JCL=DPSSAVE_JCL %',desc:'每個營業日報表 SAVE。',note:'如遇到 OPENS 是檔案佔用，可等一下重發'},
   {id:'demo3',t:'abend',title:'BAT_PRINT_TEST（示範）',jcl:'BAT_PRINT_TEST',step:'STEP01',abend:'PROCEXCP',tags:['JCL'],symptom:'代碼 000 開頭與陣列起始值衝突',steps:['請機房暫不處理','待隔天存款經辦確認後再行處理'],owner:'王小明',contact:'分機 1234',verified:'2026-10-15',note:'EXCEPTION 17-02'}
 ];
@@ -112,7 +111,7 @@ const SC={
  abend:{sheet:'當掉處理',f:[['title','標題'],['jcl','JCL'],['step','Step','','當掉的 Step'],['abend','ABEND碼'],['tags','標籤','','逗號分隔'],['symptom','症狀','ta'],['steps','處理流程','ta','一行一個步驟'],['owner','處理人員'],['contact','聯絡方式'],['verified','最後驗證','','YYYY-MM-DD'],['note','備註','ta']]}
 };
 
-let DATA=[], tab='all', kw='', editId=null, dk='cmd';
+let DATA=[], role='none', tab='all', kw='', editId=null, dk='cmd';
 let favs=new Set();
 try{favs=new Set(JSON.parse(localStorage.getItem('fav')||'[]'))}catch(e){}
 
@@ -160,7 +159,7 @@ function card(d){
  }
  if(d.note)body+='<div class="note">💡 '+hl(d.note)+'</div>';
 
- const canEdit = getUrl() && !String(d.id).startsWith('demo');
+ const canEdit = role==='admin' && getUrl() && !String(d.id).startsWith('demo');
  body+='<div class="acts">'+
   (d.t!=='abend'?'<button class="cp" data-copy="'+esc(d.code)+'">複製指令</button>':'')+
   (canEdit?'<button data-edit="'+esc(d.id)+'">✏️ 編輯</button><button class="danger" data-del="'+esc(d.id)+'">🗑️ 刪除</button>':'')+
@@ -170,6 +169,7 @@ function card(d){
 }
 
 function render(){
+ $('new').hidden = role !== 'admin';
  const r=DATA.filter(match);
  $('cnt').textContent='共 '+r.length+' 筆';
  $('list').innerHTML=r.length?r.map(card).join(''):'<div class="empty">找不到相符資料<br>試試較短的關鍵字</div>';
@@ -180,12 +180,25 @@ function renderTabs(){
  $('tabs').innerHTML=TABS.map(t=>'<button data-tab="'+t[0]+'" class="'+(tab===t[0]?'on':'')+'">'+t[1]+'</button>').join('');
 }
 
+function openCfg(){
+ $('s_url').value=getUrl();
+ $('s_key').value=getKey();
+ $('sdlg').hidden=false;document.body.style.overflow='hidden';
+}
+
 async function syncFromCloud(){
  const url=getUrl(), key=getKey();
  if(!url){
-  DATA=DEMO_DATA;
-  setBanner('尚未設定 Google Sheets API，目前顯示示範資料（請點右上角 ⚙️ 設定）');
+  DATA=DEMO_DATA; role='none';
+  setBanner('尚未設定連線，請點此處或右上角 ⚙️ 進行設定');
   $('foot').textContent='離線示範模式';
+  render();
+  return;
+ }
+ if(!key){
+  DATA=DEMO_DATA; role='none';
+  setBanner('請點此處或右上角 ⚙️ 輸入團隊密碼以載入資料');
+  $('foot').textContent='等待輸入密碼';
   render();
   return;
  }
@@ -195,19 +208,23 @@ async function syncFromCloud(){
   const res=await fetch(url+'?key='+encodeURIComponent(key));
   const json=await res.json();
   if(json.error)throw new Error(json.error);
-  DATA=json;
+  if(Array.isArray(json)){
+   DATA=json; role='admin';
+  }else{
+   DATA=json.items||[]; role=json.role||'read';
+  }
   const now=new Date().toLocaleString('zh-TW');
-  localStorage.setItem('oncall_cache',JSON.stringify({data:DATA,time:now}));
+  localStorage.setItem('oncall_cache',JSON.stringify({data:DATA,role,time:now}));
   setBanner('');
-  $('foot').textContent='雲端已同步：'+now;
+  $('foot').textContent=(role==='admin'?'管理模式':'唯讀查詢模式')+' ・ 雲端已同步：'+now;
  }catch(err){
   const cached=JSON.parse(localStorage.getItem('oncall_cache')||'null');
   if(cached){
-   DATA=cached.data;
-   setBanner('雲端連線失敗（'+err.message+'），目前顯示離線快取資料',true);
+   DATA=cached.data; role=cached.role||'read';
+   setBanner('雲端連線失敗（'+err.message+'），目前顯示離線快取',true);
    $('foot').textContent='使用快取資料（上次同步：'+cached.time+'）';
   }else{
-   DATA=DEMO_DATA;
+   DATA=DEMO_DATA; role='none';
    setBanner('雲端連線失敗：'+err.message,true);
   }
  }finally{
@@ -219,8 +236,7 @@ async function syncFromCloud(){
 
 async function postToCloud(payload){
  const url=getUrl(), key=getKey();
- if(!url)throw new Error('請先點右上角 ⚙️ 設定 API 網址與密碼');
- // 不加 Content-Type header 以避免 Google Apps Script CORS preflight 問題
+ if(!url||!key)throw new Error('請先點右上角 ⚙️ 設定連線與管理密碼');
  const res=await fetch(url,{method:'POST',body:JSON.stringify({...payload,key})});
  const json=await res.json();
  if(json.error)throw new Error(json.error);
@@ -256,6 +272,7 @@ function openDlg(item=null){
  drawForm(item);
 }
 
+$('banner').onclick=openCfg;
 $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;renderTabs();render()};
 $('q').oninput=e=>{kw=e.target.value.trim();render()};
 $('sync').onclick=syncFromCloud;
@@ -318,11 +335,7 @@ $('list').addEventListener('click',async e=>{
 function fb(t,done){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');done()}catch(e){}a.remove()}
 $('theme').onclick=()=>{const r=document.documentElement;const dark=getComputedStyle(r).getPropertyValue('--bg').trim()==='#0f1218';r.setAttribute('data-theme',dark?'light':'dark')};
 
-$('cfg').onclick=()=>{
- $('s_url').value=getUrl();
- $('s_key').value=getKey();
- $('sdlg').hidden=false;document.body.style.overflow='hidden';
-};
+$('cfg').onclick=openCfg;
 $('sx').onclick=()=>{$('sdlg').hidden=true;document.body.style.overflow=''};
 $('ssave').onclick=()=>{
  localStorage.setItem('api_url',$('s_url').value.trim());
