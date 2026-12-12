@@ -44,6 +44,7 @@ ol{margin:0;padding-left:20px}
 .meta{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:14px}
 .meta b{color:var(--mut);font-weight:500}
 .note{background:var(--acbg);border-radius:8px;padding:8px 10px;font-size:14px;margin-top:8px}
+.audit{font-size:12px;color:var(--mut);margin-top:8px}
 .empty{text-align:center;color:var(--mut);padding:40px 0}
 footer{color:var(--mut);font-size:12px;text-align:center;padding:0 12px 24px}
 mark{background:#ffe58a;color:#000;border-radius:3px}
@@ -61,13 +62,13 @@ textarea.mono{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
 </head>
 <body>
 <header>
- <h1>值班速查 <span><button id="sync" title="同步雲端資料">🔄</button> <button id="new" hidden>＋新增</button> <button id="cfg" title="連線設定">⚙️</button> <button id="theme">🌓</button></span></h1>
+ <h1>值班速查 <span><button id="sync" title="同步雲端資料">🔄</button> <button id="new">＋新增</button> <button id="cfg" title="連線設定">⚙️</button> <button id="theme">🌓</button></span></h1>
  <input id="q" type="search" placeholder="搜尋：指令、JCL 名稱、ABEND 碼、關鍵字…" autocomplete="off">
  <div class="tabs" id="tabs"></div>
 </header>
 <main>
  <div id="banner"></div>
- <div class="cnt" id="cnt"></div>
+ <div class="cnt"><span id="cnt"></span><span id="adm_badge"></span></div>
  <div id="list"></div>
 </main>
 <footer id="foot">尚未同步</footer>
@@ -81,15 +82,26 @@ textarea.mono{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
  <div class="hint" id="dmsg"></div>
 </div>
 
-<!-- API 設定視窗 -->
+<!-- 第一層：團隊連線設定視窗 -->
 <div id="sdlg" class="modal" hidden>
- <div class="dh"><b>Google Sheets 連線設定</b><button id="sx">關閉</button></div>
+ <div class="dh"><b>第一層：團隊連線設定</b><button id="sx">關閉</button></div>
  <label class="fl" for="s_url">Apps Script 網頁應用程式網址</label>
- <input class="fi" id="s_url" placeholder="https://script.google.com/macros/s/AKfycbzq0W1sPB_fFDkO2rN2jeGCqGz3i7uLAwc-CdlvAXuFC-txvRrJA-XOgIr7jR2lRJFGww/exec">
- <label class="fl" for="s_key">團隊密碼（輸入查詢密碼僅供瀏覽，輸入管理密碼可新增與編輯）</label>
- <input class="fi" id="s_key" type="password" placeholder="輸入查詢或管理密碼">
- <button id="ssave" class="on" style="display:block;width:100%;margin-top:14px;padding:11px">儲存設定並立即同步</button>
- <div class="hint">密碼連續錯誤 5 次將鎖定 API 15 分鐘並寄出告警信。設定僅儲存於目前瀏覽器。</div>
+ <input class="fi" id="s_url" placeholder="https://script.google.com/macros/s/.../exec">
+ <label class="fl" for="s_key">團隊查詢密碼（READ_KEY）</label>
+ <input class="fi" id="s_key" type="password" placeholder="輸入團隊查詢密碼">
+ <button id="ssave" class="on" style="display:block;width:100%;margin-top:14px;padding:11px">儲存設定並同步資料</button>
+ <div class="hint">密碼連續錯誤 5 次將鎖定 API 15 分鐘並寄出告警信。</div>
+</div>
+
+<!-- 第二層：管理者帳號驗證視窗 -->
+<div id="adlg" class="modal" hidden>
+ <div class="dh"><b>第二層：管理者身分驗證</b><button id="ax">關閉</button></div>
+ <label class="fl" for="a_user">管理者帳號</label>
+ <input class="fi" id="a_user" placeholder="輸入 Users 分頁中的管理者帳號" autocomplete="username">
+ <label class="fl" for="a_pass">管理者密碼</label>
+ <input class="fi" id="a_pass" type="password" placeholder="輸入管理者密碼" autocomplete="current-password">
+ <button id="asave" class="on" style="display:block;width:100%;margin-top:14px;padding:11px">登入並繼續操作</button>
+ <div class="hint" id="amsg">此帳號將記錄於試算表的「修改者帳號」欄位。連續錯誤 5 次同樣會鎖定 15 分鐘並寄出告警信。</div>
 </div>
 
 <datalist id="tl"></datalist>
@@ -99,7 +111,7 @@ const DEFAULT_API_URL = '';
 const DEFAULT_API_KEY = '';
 
 const DEMO_DATA = [
-  {id:'demo1',t:'cmd',title:'巨集指令重新生效（示範）',tags:['巨集','CTLG'],code:'CC K CTLG 將巨集指令重新讀取生效',desc:'將巨集指令重新讀取生效',note:'點上方提示列或右上角 ⚙️ 輸入密碼後，即會自動載入雲端資料'},
+  {id:'demo1',t:'cmd',title:'巨集指令重新生效（示範）',tags:['巨集','CTLG'],code:'CC K CTLG 將巨集指令重新讀取生效',desc:'將巨集指令重新讀取生效',note:'點上方提示列或右上角 ⚙️ 輸入團隊密碼後，即會自動載入雲端資料'},
   {id:'demo2',t:'macro',title:'.DPSSAVE（示範）',tags:['DPSSAVE'],code:'*RJ BAT IL=CON00.IL ; JCL=DPSSAVE_JCL %',desc:'每個營業日報表 SAVE。',note:'如遇到 OPENS 是檔案佔用，可等一下重發'},
   {id:'demo3',t:'abend',title:'BAT_PRINT_TEST（示範）',jcl:'BAT_PRINT_TEST',step:'STEP01',abend:'PROCEXCP',tags:['JCL'],symptom:'代碼 000 開頭與陣列起始值衝突',steps:['請機房暫不處理','待隔天存款經辦確認後再行處理'],owner:'王小明',contact:'分機 1234',verified:'2026-10-15',note:'EXCEPTION 17-02'}
 ];
@@ -111,7 +123,7 @@ const SC={
  abend:{sheet:'當掉處理',f:[['title','標題'],['jcl','JCL'],['step','Step','','當掉的 Step'],['abend','ABEND碼'],['tags','標籤','','逗號分隔'],['symptom','症狀','ta'],['steps','處理流程','ta','一行一個步驟'],['owner','處理人員'],['contact','聯絡方式'],['verified','最後驗證','','YYYY-MM-DD'],['note','備註','ta']]}
 };
 
-let DATA=[], role='none', tab='all', kw='', editId=null, dk='cmd';
+let DATA=[], tab='all', kw='', editId=null, dk='cmd', pendingAdminAction=null;
 let favs=new Set();
 try{favs=new Set(JSON.parse(localStorage.getItem('fav')||'[]'))}catch(e){}
 
@@ -119,6 +131,8 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const getUrl=()=>localStorage.getItem('api_url')||DEFAULT_API_URL;
 const getKey=()=>localStorage.getItem('api_key')||DEFAULT_API_KEY;
+const getAdmin=()=>{try{return JSON.parse(sessionStorage.getItem('admin_auth')||'null')}catch(e){return null}};
+const setAdmin=obj=>{if(obj)sessionStorage.setItem('admin_auth',JSON.stringify(obj));else sessionStorage.removeItem('admin_auth');renderAdminBadge()};
 const saveFav=()=>{try{localStorage.setItem('fav',JSON.stringify([...favs]))}catch(e){}};
 const stepsOf=s=>String(s||'').split('\n').map(x=>x.trim().replace(/^\d+[.)、]\s*/,'')).filter(Boolean);
 
@@ -126,6 +140,14 @@ function setBanner(msg, isWarn=false){
  const b=$('banner');
  if(!msg){b.innerHTML='';return}
  b.innerHTML='<div class="banner'+(isWarn?' warn':'')+'"><span>'+esc(msg)+'</span></div>';
+}
+
+function renderAdminBadge(){
+ const adm=getAdmin();
+ $('adm_badge').innerHTML=adm
+  ? '管理者：<b>'+esc(adm.user)+'</b> <button id="adm_out" style="font-size:12px;padding:2px 8px;margin-left:4px">登出</button>'
+  : '';
+ if($('adm_out'))$('adm_out').onclick=()=>{setAdmin(null)};
 }
 
 function hl(s){
@@ -158,18 +180,21 @@ function card(d){
   body='<div class="lbl">指令</div><pre>'+hl(d.code)+'</pre>';
  }
  if(d.note)body+='<div class="note">💡 '+hl(d.note)+'</div>';
+ if(d.updated_at||d.updated_by){
+  body+='<div class="audit">最後更新：'+esc(d.updated_at||'')+(d.updated_by?' ・ 修改者：'+esc(d.updated_by):'')+'</div>';
+ }
 
- const canEdit = role==='admin' && getUrl() && !String(d.id).startsWith('demo');
+ const canAct = getUrl() && getKey() && !String(d.id).startsWith('demo');
  body+='<div class="acts">'+
   (d.t!=='abend'?'<button class="cp" data-copy="'+esc(d.code)+'">複製指令</button>':'')+
-  (canEdit?'<button data-edit="'+esc(d.id)+'">✏️ 編輯</button><button class="danger" data-del="'+esc(d.id)+'">🗑️ 刪除</button>':'')+
+  (canAct?'<button data-edit="'+esc(d.id)+'">✏️ 編輯</button><button class="danger" data-del="'+esc(d.id)+'">🗑️ 刪除</button>':'')+
   '</div>';
 
  return '<details class="card"><summary><span class="ti">'+hl(d.title)+sub+'</span><button class="star'+(f?' f':'')+'" data-fav="'+esc(d.title)+'">'+(f?'★':'☆')+'</button></summary><div class="body">'+tags+body+'</div></details>';
 }
 
 function render(){
- $('new').hidden = role !== 'admin';
+ renderAdminBadge();
  const r=DATA.filter(match);
  $('cnt').textContent='共 '+r.length+' 筆';
  $('list').innerHTML=r.length?r.map(card).join(''):'<div class="empty">找不到相符資料<br>試試較短的關鍵字</div>';
@@ -186,19 +211,30 @@ function openCfg(){
  $('sdlg').hidden=false;document.body.style.overflow='hidden';
 }
 
+function requireAdmin(callback){
+ if(!getUrl()||!getKey()){openCfg();return}
+ const adm=getAdmin();
+ if(adm){callback(adm);return}
+ pendingAdminAction=callback;
+ $('amsg').textContent='此帳號將記錄於試算表的「修改者帳號」欄位。連續錯誤 5 次將鎖定 15 分鐘並寄出告警信。';
+ $('a_pass').value='';
+ $('adlg').hidden=false;document.body.style.overflow='hidden';
+ $('a_user').focus();
+}
+
 async function syncFromCloud(){
  const url=getUrl(), key=getKey();
  if(!url){
-  DATA=DEMO_DATA; role='none';
+  DATA=DEMO_DATA;
   setBanner('尚未設定連線，請點此處或右上角 ⚙️ 進行設定');
   $('foot').textContent='離線示範模式';
   render();
   return;
  }
  if(!key){
-  DATA=DEMO_DATA; role='none';
+  DATA=DEMO_DATA;
   setBanner('請點此處或右上角 ⚙️ 輸入團隊密碼以載入資料');
-  $('foot').textContent='等待輸入密碼';
+  $('foot').textContent='等待輸入團隊密碼';
   render();
   return;
  }
@@ -208,23 +244,19 @@ async function syncFromCloud(){
   const res=await fetch(url+'?key='+encodeURIComponent(key));
   const json=await res.json();
   if(json.error)throw new Error(json.error);
-  if(Array.isArray(json)){
-   DATA=json; role='admin';
-  }else{
-   DATA=json.items||[]; role=json.role||'read';
-  }
+  DATA=Array.isArray(json)?json:(json.items||[]);
   const now=new Date().toLocaleString('zh-TW');
-  localStorage.setItem('oncall_cache',JSON.stringify({data:DATA,role,time:now}));
+  localStorage.setItem('oncall_cache',JSON.stringify({data:DATA,time:now}));
   setBanner('');
-  $('foot').textContent=(role==='admin'?'管理模式':'唯讀查詢模式')+' ・ 雲端已同步：'+now;
+  $('foot').textContent='雲端已同步：'+now;
  }catch(err){
   const cached=JSON.parse(localStorage.getItem('oncall_cache')||'null');
   if(cached){
-   DATA=cached.data; role=cached.role||'read';
+   DATA=cached.data;
    setBanner('雲端連線失敗（'+err.message+'），目前顯示離線快取',true);
    $('foot').textContent='使用快取資料（上次同步：'+cached.time+'）';
   }else{
-   DATA=DEMO_DATA; role='none';
+   DATA=DEMO_DATA;
    setBanner('雲端連線失敗：'+err.message,true);
   }
  }finally{
@@ -234,10 +266,13 @@ async function syncFromCloud(){
  }
 }
 
-async function postToCloud(payload){
+async function postToCloud(payload, adm){
  const url=getUrl(), key=getKey();
- if(!url||!key)throw new Error('請先點右上角 ⚙️ 設定連線與管理密碼');
- const res=await fetch(url,{method:'POST',body:JSON.stringify({...payload,key})});
+ if(!url||!key)throw new Error('請先設定連線與團隊密碼');
+ const res=await fetch(url,{
+  method:'POST',
+  body:JSON.stringify({...payload, key, adminUser:adm.user, adminPass:adm.pass})
+ });
  const json=await res.json();
  if(json.error)throw new Error(json.error);
  return json;
@@ -276,11 +311,13 @@ $('banner').onclick=openCfg;
 $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;renderTabs();render()};
 $('q').oninput=e=>{kw=e.target.value.trim();render()};
 $('sync').onclick=syncFromCloud;
-$('new').onclick=()=>openDlg(null);
+$('new').onclick=()=>requireAdmin(()=>openDlg(null));
 $('dx').onclick=()=>{$('dlg').hidden=true;document.body.style.overflow=''};
 $('dk').onclick=e=>{const b=e.target.closest('[data-k]');if(b&&!editId){dk=b.dataset.k;drawForm()}};
 
 $('dsave').onclick=async()=>{
+ const adm=getAdmin();
+ if(!adm){requireAdmin(()=>$('dsave').click());return}
  const v={t:dk};
  SC[dk].f.forEach(f=>v[f[0]]=$('f_'+f[0]).value.trim());
  if(!v.title){$('f_title').focus();$('f_title').style.borderColor='var(--warn)';return}
@@ -290,7 +327,7 @@ $('dsave').onclick=async()=>{
 
  $('dsave').disabled=true;$('dsave').textContent='儲存中…';$('dmsg').textContent='';
  try{
-  await postToCloud({action:editId?'update':'create',item:v});
+  await postToCloud({action:editId?'update':'create',item:v}, adm);
   $('dlg').hidden=true;document.body.style.overflow='';
   await syncFromCloud();
  }catch(err){
@@ -300,7 +337,7 @@ $('dsave').onclick=async()=>{
  }
 };
 
-$('list').addEventListener('click',async e=>{
+$('list').addEventListener('click',e=>{
  const s=e.target.closest('[data-fav]');
  if(s){e.preventDefault();const k=s.dataset.fav;favs.has(k)?favs.delete(k):favs.add(k);saveFav();render();return}
  const c=e.target.closest('[data-copy]');
@@ -314,21 +351,24 @@ $('list').addEventListener('click',async e=>{
  const ed=e.target.closest('[data-edit]');
  if(ed){
   const item=DATA.find(x=>String(x.id)===ed.dataset.edit);
-  if(item)openDlg(item);
+  if(item)requireAdmin(()=>openDlg(item));
   return;
  }
  const del=e.target.closest('[data-del]');
  if(del){
   const item=DATA.find(x=>String(x.id)===del.dataset.del);
-  if(!item||!confirm('確定要刪除「'+item.title+'」嗎？'))return;
-  del.disabled=true;del.textContent='刪除中…';
-  try{
-   await postToCloud({action:'delete',item:{id:item.id}});
-   await syncFromCloud();
-  }catch(err){
-   alert('刪除失敗：'+err.message);
-   del.disabled=false;del.textContent='🗑️ 刪除';
-  }
+  if(!item)return;
+  requireAdmin(async adm=>{
+   if(!confirm('確定要刪除「'+item.title+'」嗎？'))return;
+   del.disabled=true;del.textContent='刪除中…';
+   try{
+    await postToCloud({action:'delete',item:{id:item.id}}, adm);
+    await syncFromCloud();
+   }catch(err){
+    alert('刪除失敗：'+err.message);
+    del.disabled=false;del.textContent='🗑️ 刪除';
+   }
+  });
  }
 });
 
@@ -342,6 +382,25 @@ $('ssave').onclick=()=>{
  localStorage.setItem('api_key',$('s_key').value.trim());
  $('sdlg').hidden=true;document.body.style.overflow='';
  syncFromCloud();
+};
+
+$('ax').onclick=()=>{$('adlg').hidden=true;document.body.style.overflow='';pendingAdminAction=null};
+$('asave').onclick=async()=>{
+ const user=$('a_user').value.trim(), pass=$('a_pass').value;
+ if(!user||!pass){$('amsg').textContent='❌ 請輸入帳號與密碼';return}
+ $('asave').disabled=true;$('asave').textContent='驗證中…';$('amsg').textContent='';
+ try{
+  const adm={user,pass};
+  await postToCloud({action:'verify_admin'}, adm);
+  setAdmin(adm);
+  $('adlg').hidden=true;document.body.style.overflow='';
+  const cb=pendingAdminAction;pendingAdminAction=null;
+  if(cb)cb(adm);
+ }catch(err){
+  $('amsg').textContent='❌ '+err.message;
+ }finally{
+  $('asave').disabled=false;$('asave').textContent='登入並繼續操作';
+ }
 };
 
 renderTabs();
