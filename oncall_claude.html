@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>值班速查（雲端版）</title>
+<script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0/dist/fuse.min.js"></script>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--tx:#1d2330;--mut:#667085;--line:#e3e6ec;--ac:#2563eb;--acbg:#e8efff;--warn:#b42318;--warnbg:#fdecea;--code:#0f172a;--codetx:#e2e8f0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1218;--card:#181c25;--tx:#e6e9ef;--mut:#9aa3b2;--line:#2a2f3b;--ac:#7aa2ff;--acbg:#1f2a44;--warn:#ff8a7a;--warnbg:#3a1d1a;--code:#0a0d13;--codetx:#d6deea}}
@@ -63,7 +64,7 @@ textarea.mono{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
 <body>
 <header>
  <h1>值班速查 <span><button id="sync" title="同步雲端資料">🔄</button> <button id="new">＋新增</button> <button id="cfg" title="連線設定">⚙️</button> <button id="theme">🌓</button></span></h1>
- <input id="q" type="search" placeholder="搜尋：指令、JCL 名稱、ABEND 碼、關鍵字…" autocomplete="off">
+ <input id="q" type="search" placeholder="搜尋：指令、JCL 名稱、ABEND 碼、關鍵字（支援容錯模糊搜尋）…" autocomplete="off">
  <div class="tabs" id="tabs"></div>
 </header>
 <main>
@@ -86,7 +87,7 @@ textarea.mono{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
 <div id="sdlg" class="modal" hidden>
  <div class="dh"><b>第一層：團隊連線設定</b><button id="sx">關閉</button></div>
  <label class="fl" for="s_url">Apps Script 網頁應用程式網址</label>
- <input class="fi" id="s_url" placeholder="https://script.google.com/macros/s/.../exec">
+ <input class="fi" id="s_url" placeholder="https://script.google.com/macros/s/AKfycbzq0W1sPB_fFDkO2rN2jeGCqGz3i7uLAwc-CdlvAXuFC-txvRrJA-XOgIr7jR2lRJFGww/exec">
  <label class="fl" for="s_key">團隊查詢密碼（READ_KEY）</label>
  <input class="fi" id="s_key" type="password" placeholder="輸入團隊查詢密碼">
  <button id="ssave" class="on" style="display:block;width:100%;margin-top:14px;padding:11px">儲存設定並同步資料</button>
@@ -123,7 +124,7 @@ const SC={
  abend:{sheet:'當掉處理',f:[['title','標題'],['jcl','JCL'],['step','Step','','當掉的 Step'],['abend','ABEND碼'],['tags','標籤','','逗號分隔'],['symptom','症狀','ta'],['steps','處理流程','ta','一行一個步驟'],['owner','處理人員'],['contact','聯絡方式'],['verified','最後驗證','','YYYY-MM-DD'],['note','備註','ta']]}
 };
 
-let DATA=[], tab='all', kw='', editId=null, dk='cmd', pendingAdminAction=null;
+let DATA=[], fuse=null, tab='all', kw='', editId=null, dk='cmd', pendingAdminAction=null;
 let favs=new Set();
 try{favs=new Set(JSON.parse(localStorage.getItem('fav')||'[]'))}catch(e){}
 
@@ -135,6 +136,28 @@ const getAdmin=()=>{try{return JSON.parse(sessionStorage.getItem('admin_auth')||
 const setAdmin=obj=>{if(obj)sessionStorage.setItem('admin_auth',JSON.stringify(obj));else sessionStorage.removeItem('admin_auth');renderAdminBadge()};
 const saveFav=()=>{try{localStorage.setItem('fav',JSON.stringify([...favs]))}catch(e){}};
 const stepsOf=s=>String(s||'').split('\n').map(x=>x.trim().replace(/^\d+[.)、]\s*/,'')).filter(Boolean);
+
+function buildFuse(){
+ if(typeof Fuse==='undefined'){fuse=null;return}
+ fuse=new Fuse(DATA,{
+  includeScore:true,
+  ignoreLocation:true,
+  threshold:0.35,
+  minMatchCharLength:2,
+  keys:[
+   {name:'title',weight:3},
+   {name:'abend',weight:3},
+   {name:'jcl',weight:2.5},
+   {name:'tags',weight:2},
+   {name:'code',weight:2},
+   {name:'desc',weight:1.5},
+   {name:'symptom',weight:1.5},
+   {name:'steps',weight:1},
+   {name:'note',weight:1},
+   {name:'owner',weight:0.8}
+  ]
+ });
+}
 
 function setBanner(msg, isWarn=false){
  const b=$('banner');
@@ -159,11 +182,25 @@ function hl(s){
  return h;
 }
 
-function match(d){
- if(tab==='fav'&&!favs.has(d.title))return false;
- if(tab!=='all'&&tab!=='fav'&&d.t!==tab)return false;
- const hay=JSON.stringify(d).toLowerCase();
- return kw.toLowerCase().split(/\s+/).filter(Boolean).every(k=>hay.includes(k));
+function searchData(){
+ const base=DATA.filter(d=>{
+  if(tab==='fav'&&!favs.has(d.title))return false;
+  if(tab!=='all'&&tab!=='fav'&&d.t!==tab)return false;
+  return true;
+ });
+ if(!kw)return {items:base,hasFuzzy:false};
+ const terms=kw.toLowerCase().split(/\s+/).filter(Boolean);
+ const exact=base.filter(d=>{
+  const hay=JSON.stringify(d).toLowerCase();
+  return terms.every(k=>hay.includes(k));
+ });
+ if(!fuse)return {items:exact,hasFuzzy:false};
+ const seen=new Set(exact.map(d=>d.id));
+ const allowed=new Set(base.map(d=>d.id));
+ const fuzzy=fuse.search(kw)
+  .map(r=>r.item)
+  .filter(d=>allowed.has(d.id)&&!seen.has(d.id));
+ return {items:exact.concat(fuzzy),hasFuzzy:fuzzy.length>0};
 }
 
 function card(d){
@@ -195,8 +232,8 @@ function card(d){
 
 function render(){
  renderAdminBadge();
- const r=DATA.filter(match);
- $('cnt').textContent='共 '+r.length+' 筆';
+ const {items:r,hasFuzzy}=searchData();
+ $('cnt').textContent='共 '+r.length+' 筆'+(hasFuzzy?'（含模糊搜尋結果）':'');
  $('list').innerHTML=r.length?r.map(card).join(''):'<div class="empty">找不到相符資料<br>試試較短的關鍵字</div>';
  if(r.length===1&&kw)$('list').querySelector('details').open=true;
 }
@@ -226,6 +263,7 @@ async function syncFromCloud(){
  const url=getUrl(), key=getKey();
  if(!url){
   DATA=DEMO_DATA;
+  buildFuse();
   setBanner('尚未設定連線，請點此處或右上角 ⚙️ 進行設定');
   $('foot').textContent='離線示範模式';
   render();
@@ -233,6 +271,7 @@ async function syncFromCloud(){
  }
  if(!key){
   DATA=DEMO_DATA;
+  buildFuse();
   setBanner('請點此處或右上角 ⚙️ 輸入團隊密碼以載入資料');
   $('foot').textContent='等待輸入團隊密碼';
   render();
@@ -260,6 +299,7 @@ async function syncFromCloud(){
    setBanner('雲端連線失敗：'+err.message,true);
   }
  }finally{
+  buildFuse();
   $('sync').disabled=false;
   $('sync').textContent='🔄';
   render();
@@ -271,6 +311,7 @@ async function postToCloud(payload, adm){
  if(!url||!key)throw new Error('請先設定連線與團隊密碼');
  const res=await fetch(url,{
   method:'POST',
+  headers:{'Content-Type':'text/plain;charset=utf-8'},
   body:JSON.stringify({...payload, key, adminUser:adm.user, adminPass:adm.pass})
  });
  const json=await res.json();
