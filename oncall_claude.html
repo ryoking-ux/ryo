@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>值班速查（雲端版）</title>
 <script src="https://cdn.jsdelivr.net/npm/fuse.js@7.0.0/dist/fuse.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--tx:#1d2330;--mut:#667085;--line:#e3e6ec;--ac:#2563eb;--acbg:#e8efff;--warn:#b42318;--warnbg:#fdecea;--code:#0f172a;--codetx:#e2e8f0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1218;--card:#181c25;--tx:#e6e9ef;--mut:#9aa3b2;--line:#2a2f3b;--ac:#7aa2ff;--acbg:#1f2a44;--warn:#ff8a7a;--warnbg:#3a1d1a;--code:#0a0d13;--codetx:#d6deea}}
@@ -13,8 +14,8 @@
 body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.55 -apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
 header{position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding:10px 12px 8px;z-index:5;border-bottom:1px solid var(--line)}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
-h1{font-size:17px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:6px}
-h1 span{display:flex;gap:4px;align-items:center}
+h1{font-size:17px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap}
+h1 span{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
 h1 button{font-size:13px}
 #q{width:100%;padding:11px 12px;font-size:16px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--tx)}
 .tabs{display:flex;gap:6px;margin-top:8px;overflow-x:auto}
@@ -26,7 +27,9 @@ button:disabled{opacity:.55;cursor:not-allowed}
 main{padding:10px 12px 40px;max-width:760px;margin:0 auto}
 .banner{background:var(--acbg);color:var(--ac);border-radius:10px;padding:9px 12px;font-size:13px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer}
 .banner.warn{background:var(--warnbg);color:var(--warn)}
-.cnt{color:var(--mut);font-size:13px;margin:2px 2px 8px;display:flex;justify-content:space-between;align-items:center}
+.cnt{color:var(--mut);font-size:13px;margin:2px 2px 8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.cnt-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+select.sort{font:13px/1.3 inherit;border:1px solid var(--line);background:var(--card);color:var(--tx);border-radius:8px;padding:4px 8px;cursor:pointer}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:hidden}
 .card summary{list-style:none;padding:12px;cursor:pointer;display:flex;gap:8px;align-items:flex-start}
 .card summary::-webkit-details-marker{display:none}
@@ -38,6 +41,8 @@ main{padding:10px 12px 40px;max-width:760px;margin:0 auto}
 .tag{display:inline-block;font-size:12px;background:var(--acbg);color:var(--ac);border-radius:6px;padding:1px 7px;margin:0 4px 4px 0}
 .lbl{font-size:12px;color:var(--mut);margin:10px 0 3px}
 pre{background:var(--code);color:var(--codetx);padding:10px;border-radius:8px;overflow-x:auto;margin:0;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-all}
+.mmd-box{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:6px;overflow-x:auto;text-align:center}
+.mmd-box svg{max-width:100%;height:auto}
 .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .acts button{font-size:13px;padding:4px 11px}
 ol{margin:0;padding-left:20px}
@@ -63,13 +68,26 @@ textarea.mono{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
 </head>
 <body>
 <header>
- <h1>值班速查 <span><button id="sync" title="同步雲端資料">🔄</button> <button id="new">＋新增</button> <button id="cfg" title="連線設定">⚙️</button> <button id="theme">🌓</button></span></h1>
- <input id="q" type="search" placeholder="搜尋：指令、JCL 名稱、ABEND 碼、關鍵字（支援容錯模糊搜尋）…" autocomplete="off">
+ <h1>值班速查 <span><button id="sync" title="同步雲端資料">🔄</button> <button id="new">＋新增</button> <button id="chgpw" title="變更管理者密碼">🔑 改密碼</button> <button id="cfg" title="連線設定">⚙️</button> <button id="theme">🌓</button></span></h1>
+ <input id="q" type="search" placeholder="搜尋：指令、JCL、ABEND、FAQ、流程圖關鍵字（支援模糊搜尋）…" autocomplete="off">
  <div class="tabs" id="tabs"></div>
 </header>
 <main>
  <div id="banner"></div>
- <div class="cnt"><span id="cnt"></span><span id="adm_badge"></span></div>
+ <div class="cnt">
+  <span id="cnt"></span>
+  <span class="cnt-right">
+   <select id="sort" class="sort" aria-label="排序方式">
+    <option value="default">排序：預設順序</option>
+    <option value="title_asc">排序：標題 (A→Z)</option>
+    <option value="title_desc">排序：標題 (Z→A)</option>
+    <option value="tags_asc">排序：標籤 (A→Z)</option>
+    <option value="desc_asc">排序：說明 (A→Z)</option>
+    <option value="updated_desc">排序：最後更新 (新→舊)</option>
+   </select>
+   <span id="adm_badge"></span>
+  </span>
+ </div>
  <div id="list"></div>
 </main>
 <footer id="foot">尚未同步</footer>
@@ -87,7 +105,7 @@ textarea.mono{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
 <div id="sdlg" class="modal" hidden>
  <div class="dh"><b>第一層：團隊連線設定</b><button id="sx">關閉</button></div>
  <label class="fl" for="s_url">Apps Script 網頁應用程式網址</label>
- <input class="fi" id="s_url" placeholder="https://script.google.com/macros/s/AKfycbzq0W1sPB_fFDkO2rN2jeGCqGz3i7uLAwc-CdlvAXuFC-txvRrJA-XOgIr7jR2lRJFGww/exec">
+ <input class="fi" id="s_url" placeholder="https://script.google.com/macros/s/.../exec">
  <label class="fl" for="s_key">團隊查詢密碼（READ_KEY）</label>
  <input class="fi" id="s_key" type="password" placeholder="輸入團隊查詢密碼">
  <button id="ssave" class="on" style="display:block;width:100%;margin-top:14px;padding:11px">儲存設定並同步資料</button>
@@ -105,26 +123,62 @@ textarea.mono{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
  <div class="hint" id="amsg">此帳號將記錄於試算表的「修改者帳號」欄位。連續錯誤 5 次同樣會鎖定 15 分鐘並寄出告警信。</div>
 </div>
 
+<!-- 變更第二層管理者密碼視窗 -->
+<div id="pdlg" class="modal" hidden>
+ <div class="dh"><b>變更管理者密碼</b><button id="px">關閉</button></div>
+ <div class="hint" style="margin-top:0">目前帳號：<b id="p_user"></b></div>
+ <label class="fl" for="p_old">目前密碼（請再次確認）</label>
+ <input class="fi" id="p_old" type="password" placeholder="輸入目前的管理者密碼" autocomplete="current-password">
+ <label class="fl" for="p_new">新密碼（至少 4 碼）</label>
+ <input class="fi" id="p_new" type="password" placeholder="輸入新密碼" autocomplete="new-password">
+ <label class="fl" for="p_new2">確認新密碼</label>
+ <input class="fi" id="p_new2" type="password" placeholder="再次輸入新密碼" autocomplete="new-password">
+ <button id="psave" class="on" style="display:block;width:100%;margin-top:14px;padding:11px">更新密碼</button>
+ <div class="hint" id="pmsg"></div>
+</div>
+
 <datalist id="tl"></datalist>
 <script>
-// ===== 若想讓同事免貼網址，可將 /exec 網址填在 DEFAULT_API_URL（密碼請留空）=====
-const DEFAULT_API_URL = '';
+// ===== 若想讓同事免貼網址，可將 /exec 或 Worker 網址填在 DEFAULT_API_URL（密碼請留空）=====
+const DEFAULT_API_URL = 'https://oncall-proxy.ryoking.workers.dev/';
 const DEFAULT_API_KEY = '';
 
 const DEMO_DATA = [
   {id:'demo1',t:'cmd',title:'巨集指令重新生效（示範）',tags:['巨集','CTLG'],code:'CC K CTLG 將巨集指令重新讀取生效',desc:'將巨集指令重新讀取生效',note:'點上方提示列或右上角 ⚙️ 輸入團隊密碼後，即會自動載入雲端資料'},
   {id:'demo2',t:'macro',title:'.DPSSAVE（示範）',tags:['DPSSAVE'],code:'*RJ BAT IL=CON00.IL ; JCL=DPSSAVE_JCL %',desc:'每個營業日報表 SAVE。',note:'如遇到 OPENS 是檔案佔用，可等一下重發'},
-  {id:'demo3',t:'abend',title:'BAT_PRINT_TEST（示範）',jcl:'BAT_PRINT_TEST',step:'STEP01',abend:'PROCEXCP',tags:['JCL'],symptom:'代碼 000 開頭與陣列起始值衝突',steps:['請機房暫不處理','待隔天存款經辦確認後再行處理'],owner:'王小明',contact:'分機 1234',verified:'2026-10-15',note:'EXCEPTION 17-02'}
+  {id:'demo3',t:'abend',title:'BAT_PRINT_TEST（示範）',jcl:'BAT_PRINT_TEST',step:'STEP01',abend:'PROCEXCP',tags:['JCL'],symptom:'代碼 000 開頭與陣列起始值衝突',steps:['請機房暫不處理','待隔天存款經辦確認後再行處理'],owner:'王小明',contact:'分機 1234',verified:'2026-10-15',note:'EXCEPTION 17-02'},
+  {
+    id:'demo4',t:'faq',
+    title:'FAQ：遇到 OPENS 檔案佔用或 JCL 異常時如何判斷處理？（示範）',
+    tags:['FAQ','OPENS','流程圖'],
+    desc:'常見問題：重送 JCL 前先確認是否為檔案佔用（OPENS）或資料相依未完成，避免重複寫入。',
+    steps:[
+      '先查看主控台訊息是否出現 OPENS 或 ENQ 佔用警示',
+      '等待 3–5 分鐘確認前序作業是否已釋放檔案',
+      '若超過 10 分鐘仍未釋放，依下圖判斷是否重送或通知負責人員'
+    ],
+    mermaid:`flowchart TD
+  A[收到批次異常 / OPENS 訊息] --> B{是否為檔案佔用 OPENS?}
+  B -->|是| C[等待 3-5 分鐘後重查狀態]
+  C --> D{檔案是否已釋放?}
+  D -->|是| E[重送該支 JCL 並確認 RC=00]
+  D -->|否| F[聯絡值班窗口或應用系統負責人]
+  B -->|否| G[紀錄 ABEND 代碼與 Step]
+  G --> H[搜尋值班速查或依 SOP 處理]`,
+    owner:'值班維運組',verified:'2026-12-14',
+    note:'Mermaid 流程圖底層為純文字，搜尋「檔案佔用」或「RC=00」都能直接命中這張卡片！'
+  }
 ];
 
-const TABS=[['all','全部'],['cmd','指令'],['macro','巨集'],['abend','當掉處理'],['fav','★ 常用']];
+const TABS=[['all','全部'],['cmd','指令'],['macro','巨集'],['abend','當掉處理'],['faq','FAQ / 流程'],['fav','★ 常用']];
 const SC={
  cmd:{sheet:'指令',f:[['title','標題'],['tags','標籤','','逗號分隔'],['code','指令','ta mono','指令內容，可多行'],['desc','說明'],['note','備註','ta']]},
  macro:{sheet:'巨集',f:[['title','標題'],['tags','標籤','','逗號分隔'],['code','指令','ta mono','指令內容，可多行'],['desc','說明'],['note','備註','ta']]},
- abend:{sheet:'當掉處理',f:[['title','標題'],['jcl','JCL'],['step','Step','','當掉的 Step'],['abend','ABEND碼'],['tags','標籤','','逗號分隔'],['symptom','症狀','ta'],['steps','處理流程','ta','一行一個步驟'],['owner','處理人員'],['contact','聯絡方式'],['verified','最後驗證','','YYYY-MM-DD'],['note','備註','ta']]}
+ abend:{sheet:'當掉處理',f:[['title','標題'],['jcl','JCL'],['step','Step','','當掉的 Step'],['abend','ABEND碼'],['tags','標籤','','逗號分隔'],['symptom','症狀','ta'],['steps','處理流程','ta','一行一個步驟'],['mermaid','流程圖（選填）','ta mono','Mermaid 語法，例如 flowchart TD; A-->B'],['owner','處理人員'],['contact','聯絡方式'],['verified','最後驗證','','YYYY-MM-DD'],['note','備註','ta']]},
+ faq:{sheet:'FAQ / 流程',f:[['title','問題標題'],['tags','標籤','','逗號分隔'],['desc','問題說明','ta'],['steps','處理／排查步驟','ta','一行一個步驟'],['mermaid','Mermaid 流程圖（選填）','ta mono','flowchart TD\\n  A[開始] --> B{判斷}'],['owner','維護人員'],['verified','最後驗證','','YYYY-MM-DD'],['note','備註提醒','ta']]}
 };
 
-let DATA=[], fuse=null, tab='all', kw='', editId=null, dk='cmd', pendingAdminAction=null;
+let DATA=[], fuse=null, tab='all', sortMode='default', kw='', editId=null, dk='cmd', pendingAdminAction=null;
 let favs=new Set();
 try{favs=new Set(JSON.parse(localStorage.getItem('fav')||'[]'))}catch(e){}
 
@@ -136,6 +190,35 @@ const getAdmin=()=>{try{return JSON.parse(sessionStorage.getItem('admin_auth')||
 const setAdmin=obj=>{if(obj)sessionStorage.setItem('admin_auth',JSON.stringify(obj));else sessionStorage.removeItem('admin_auth');renderAdminBadge()};
 const saveFav=()=>{try{localStorage.setItem('fav',JSON.stringify([...favs]))}catch(e){}};
 const stepsOf=s=>String(s||'').split('\n').map(x=>x.trim().replace(/^\d+[.)、]\s*/,'')).filter(Boolean);
+
+function isDarkMode(){
+ const r=document.documentElement;
+ const dt=r.getAttribute('data-theme');
+ if(dt)return dt==='dark';
+ return window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches;
+}
+
+function initMermaid(){
+ if(typeof mermaid==='undefined')return;
+ mermaid.initialize({startOnLoad:false,theme:isDarkMode()?'dark':'default',securityLevel:'loose'});
+}
+
+async function renderMermaidIn(root){
+ if(typeof mermaid==='undefined')return;
+ const nodes=[...root.querySelectorAll('.mermaid[data-pending="1"]')];
+ if(!nodes.length)return;
+ initMermaid();
+ for(const el of nodes){
+  el.removeAttribute('data-pending');
+  try{
+   const id='mmd_'+Math.random().toString(36).slice(2,9);
+   const {svg}=await mermaid.render(id, el.dataset.src);
+   el.innerHTML=svg;
+  }catch(err){
+   el.innerHTML='<pre>'+esc(el.dataset.src)+'\n\n(流程圖語法錯誤：'+esc(err.message)+')</pre>';
+  }
+ }
+}
 
 function buildFuse(){
  if(typeof Fuse==='undefined'){fuse=null;return}
@@ -153,6 +236,7 @@ function buildFuse(){
    {name:'desc',weight:1.5},
    {name:'symptom',weight:1.5},
    {name:'steps',weight:1},
+   {name:'mermaid',weight:1.2},
    {name:'note',weight:1},
    {name:'owner',weight:0.8}
   ]
@@ -182,25 +266,37 @@ function hl(s){
  return h;
 }
 
+function sortItems(items){
+ if(sortMode==='default')return items;
+ const cmp=(a,b)=>String(a||'').localeCompare(String(b||''),'zh-Hant-TW');
+ const arr=[...items];
+ if(sortMode==='title_asc')return arr.sort((a,b)=>cmp(a.title,b.title));
+ if(sortMode==='title_desc')return arr.sort((a,b)=>cmp(b.title,a.title));
+ if(sortMode==='tags_asc')return arr.sort((a,b)=>cmp((a.tags||[]).join(','),(b.tags||[]).join(',')));
+ if(sortMode==='desc_asc')return arr.sort((a,b)=>cmp(a.desc||a.symptom||'',b.desc||b.symptom||''));
+ if(sortMode==='updated_desc')return arr.sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')));
+ return arr;
+}
+
 function searchData(){
  const base=DATA.filter(d=>{
   if(tab==='fav'&&!favs.has(d.title))return false;
   if(tab!=='all'&&tab!=='fav'&&d.t!==tab)return false;
   return true;
  });
- if(!kw)return {items:base,hasFuzzy:false};
+ if(!kw)return {items:sortItems(base),hasFuzzy:false};
  const terms=kw.toLowerCase().split(/\s+/).filter(Boolean);
  const exact=base.filter(d=>{
   const hay=JSON.stringify(d).toLowerCase();
   return terms.every(k=>hay.includes(k));
  });
- if(!fuse)return {items:exact,hasFuzzy:false};
+ if(!fuse)return {items:sortItems(exact),hasFuzzy:false};
  const seen=new Set(exact.map(d=>d.id));
  const allowed=new Set(base.map(d=>d.id));
  const fuzzy=fuse.search(kw)
   .map(r=>r.item)
   .filter(d=>allowed.has(d.id)&&!seen.has(d.id));
- return {items:exact.concat(fuzzy),hasFuzzy:fuzzy.length>0};
+ return {items:sortItems(exact.concat(fuzzy)),hasFuzzy:fuzzy.length>0};
 }
 
 function card(d){
@@ -212,9 +308,17 @@ function card(d){
   body='<div class="meta"><b>JCL</b><span>'+hl(d.jcl)+'</span><b>當掉 Step</b><span>'+hl(d.step)+'</span><b>處理人員</b><span>'+hl(d.owner)+(d.contact?'（'+hl(d.contact)+'）':'')+'</span><b>最後驗證</b><span>'+esc(d.verified)+'</span></div>'+
   (d.symptom?'<div class="lbl">症狀</div><div>'+hl(d.symptom)+'</div>':'')+
   (d.steps&&d.steps.length?'<div class="lbl">處理流程</div><ol>'+d.steps.map(s=>'<li>'+hl(s)+'</li>').join('')+'</ol>':'');
+ }else if(d.t==='faq'){
+  sub='<span class="sub">'+hl(d.desc)+'</span>';
+  body=(d.desc?'<div class="lbl">說明</div><div>'+hl(d.desc)+'</div>':'')+
+  (d.steps&&d.steps.length?'<div class="lbl">處理／排查步驟</div><ol>'+d.steps.map(s=>'<li>'+hl(s)+'</li>').join('')+'</ol>':'')+
+  (d.owner||d.verified?'<div class="meta" style="margin-top:8px"><b>維護人員</b><span>'+esc(d.owner||'-')+'</span><b>最後驗證</b><span>'+esc(d.verified||'-')+'</span></div>':'');
  }else{
   sub='<span class="sub">'+hl(d.desc)+'</span>';
   body='<div class="lbl">指令</div><pre>'+hl(d.code)+'</pre>';
+ }
+ if(d.mermaid&&String(d.mermaid).trim()){
+  body+='<div class="lbl">處理流程圖</div><div class="mmd-box"><div class="mermaid" data-pending="1" data-src="'+esc(d.mermaid)+'">載入流程圖中…</div></div>';
  }
  if(d.note)body+='<div class="note">💡 '+hl(d.note)+'</div>';
  if(d.updated_at||d.updated_by){
@@ -223,7 +327,7 @@ function card(d){
 
  const canAct = getUrl() && getKey() && !String(d.id).startsWith('demo');
  body+='<div class="acts">'+
-  (d.t!=='abend'?'<button class="cp" data-copy="'+esc(d.code)+'">複製指令</button>':'')+
+  (d.t==='cmd'||d.t==='macro'?'<button class="cp" data-copy="'+esc(d.code)+'">複製指令</button>':'')+
   (canAct?'<button data-edit="'+esc(d.id)+'">✏️ 編輯</button><button class="danger" data-del="'+esc(d.id)+'">🗑️ 刪除</button>':'')+
   '</div>';
 
@@ -235,7 +339,11 @@ function render(){
  const {items:r,hasFuzzy}=searchData();
  $('cnt').textContent='共 '+r.length+' 筆'+(hasFuzzy?'（含模糊搜尋結果）':'');
  $('list').innerHTML=r.length?r.map(card).join(''):'<div class="empty">找不到相符資料<br>試試較短的關鍵字</div>';
- if(r.length===1&&kw)$('list').querySelector('details').open=true;
+ if(r.length===1&&kw){
+  const det=$('list').querySelector('details');
+  det.open=true;
+  renderMermaidIn(det);
+ }
 }
 
 function renderTabs(){
@@ -257,6 +365,16 @@ function requireAdmin(callback){
  $('a_pass').value='';
  $('adlg').hidden=false;document.body.style.overflow='hidden';
  $('a_user').focus();
+}
+
+function openPwDlg(adm){
+ $('p_user').textContent=adm.user;
+ $('p_old').value='';
+ $('p_new').value='';
+ $('p_new2').value='';
+ $('pmsg').textContent='';
+ $('pdlg').hidden=false;document.body.style.overflow='hidden';
+ $('p_old').focus();
 }
 
 async function syncFromCloud(){
@@ -350,9 +468,11 @@ function openDlg(item=null){
 
 $('banner').onclick=openCfg;
 $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;renderTabs();render()};
+$('sort').onchange=e=>{sortMode=e.target.value;render()};
 $('q').oninput=e=>{kw=e.target.value.trim();render()};
 $('sync').onclick=syncFromCloud;
 $('new').onclick=()=>requireAdmin(()=>openDlg(null));
+$('chgpw').onclick=()=>requireAdmin(adm=>openPwDlg(adm));
 $('dx').onclick=()=>{$('dlg').hidden=true;document.body.style.overflow=''};
 $('dk').onclick=e=>{const b=e.target.closest('[data-k]');if(b&&!editId){dk=b.dataset.k;drawForm()}};
 
@@ -363,7 +483,7 @@ $('dsave').onclick=async()=>{
  SC[dk].f.forEach(f=>v[f[0]]=$('f_'+f[0]).value.trim());
  if(!v.title){$('f_title').focus();$('f_title').style.borderColor='var(--warn)';return}
  v.tags=v.tags?v.tags.split(',').map(x=>x.trim()).filter(Boolean):[];
- if(dk==='abend')v.steps=stepsOf(v.steps);
+ if(dk==='abend'||dk==='faq')v.steps=stepsOf(v.steps);
  if(editId)v.id=editId;
 
  $('dsave').disabled=true;$('dsave').textContent='儲存中…';$('dmsg').textContent='';
@@ -377,6 +497,11 @@ $('dsave').onclick=async()=>{
   $('dsave').disabled=false;$('dsave').textContent='💾 儲存到雲端';
  }
 };
+
+$('list').addEventListener('toggle',e=>{
+ const det=e.target;
+ if(det.tagName==='DETAILS'&&det.open)renderMermaidIn(det);
+},true);
 
 $('list').addEventListener('click',e=>{
  const s=e.target.closest('[data-fav]');
@@ -414,7 +539,7 @@ $('list').addEventListener('click',e=>{
 });
 
 function fb(t,done){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');done()}catch(e){}a.remove()}
-$('theme').onclick=()=>{const r=document.documentElement;const dark=getComputedStyle(r).getPropertyValue('--bg').trim()==='#0f1218';r.setAttribute('data-theme',dark?'light':'dark')};
+$('theme').onclick=()=>{const r=document.documentElement;r.setAttribute('data-theme',isDarkMode()?'light':'dark');render()};
 
 $('cfg').onclick=openCfg;
 $('sx').onclick=()=>{$('sdlg').hidden=true;document.body.style.overflow=''};
@@ -441,6 +566,27 @@ $('asave').onclick=async()=>{
   $('amsg').textContent='❌ '+err.message;
  }finally{
   $('asave').disabled=false;$('asave').textContent='登入並繼續操作';
+ }
+};
+
+$('px').onclick=()=>{$('pdlg').hidden=true;document.body.style.overflow=''};
+$('psave').onclick=async()=>{
+ const adm=getAdmin();
+ if(!adm){$('pdlg').hidden=true;requireAdmin(openPwDlg);return}
+ const oldPass=$('p_old').value, newPass=$('p_new').value, newPass2=$('p_new2').value;
+ if(!oldPass||!newPass){$('pmsg').textContent='❌ 請填寫目前密碼與新密碼';return}
+ if(newPass.length<4){$('pmsg').textContent='❌ 新密碼長度至少需 4 碼';return}
+ if(newPass!==newPass2){$('pmsg').textContent='❌ 兩次輸入的新密碼不一致';return}
+ $('psave').disabled=true;$('psave').textContent='更新中…';$('pmsg').textContent='';
+ try{
+  await postToCloud({action:'change_password',newPass}, {user:adm.user,pass:oldPass});
+  setAdmin({user:adm.user,pass:newPass});
+  $('pdlg').hidden=true;document.body.style.overflow='';
+  alert('密碼已更新完成');
+ }catch(err){
+  $('pmsg').textContent='❌ '+err.message;
+ }finally{
+  $('psave').disabled=false;$('psave').textContent='更新密碼';
  }
 };
 
