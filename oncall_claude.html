@@ -34,7 +34,8 @@ select.sort{font:13px/1.3 inherit;border:1px solid var(--line);background:var(--
 .card summary{list-style:none;padding:12px;cursor:pointer;display:flex;gap:8px;align-items:flex-start}
 .card summary::-webkit-details-marker{display:none}
 .ti{flex:1;font-weight:600}
-.sub{font-weight:400;color:var(--mut);font-size:13px;display:block;margin-top:2px}
+.sub{font-weight:400;color:var(--mut);font-size:13px;display:block;margin-top:2px;white-space:pre-wrap;word-break:break-word}
+.multiline{white-space:pre-wrap;word-break:break-word;line-height:1.6}
 .star{border:none;background:none;font-size:20px;padding:0 4px;color:var(--mut)}
 .star.f{color:#f5a524}
 .body{padding:0 12px 12px}
@@ -49,7 +50,7 @@ ol{margin:0;padding-left:20px}
 .abd{display:inline-block;background:var(--warnbg);color:var(--warn);border-radius:6px;padding:1px 7px;font-size:13px;font-weight:600}
 .meta{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:14px}
 .meta b{color:var(--mut);font-weight:500}
-.note{background:var(--acbg);border-radius:8px;padding:8px 10px;font-size:14px;margin-top:8px}
+.note{background:var(--acbg);border-radius:8px;padding:8px 10px;font-size:14px;margin-top:8px;white-space:pre-wrap;word-break:break-word;line-height:1.6}
 .audit{font-size:12px;color:var(--mut);margin-top:8px}
 .empty{text-align:center;color:var(--mut);padding:40px 0}
 footer{color:var(--mut);font-size:12px;text-align:center;padding:0 12px 24px}
@@ -64,11 +65,29 @@ mark{background:#ffe58a;color:#000;border-radius:3px}
 textarea.fi{min-height:76px;resize:vertical}
 textarea.mono{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
 .hint{font-size:13px;color:var(--mut);margin-top:8px;line-height:1.5}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#1d2330;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;z-index:50;box-shadow:0 4px 16px rgba(0,0,0,.25);max-width:90vw;text-align:center}
+.toast.warn{background:var(--warn)}
+.confirm-box{max-width:440px!important;margin:60px auto 0!important;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 12px 32px rgba(0,0,0,.18)}
+.confirm-acts{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.mmd-studio{max-width:1180px!important;margin:0 auto;display:flex;flex-direction:column;height:calc(100vh - 36px)}
+.mmd-toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.mmd-toolbar select,.mmd-toolbar button{font-size:13px;padding:5px 10px}
+.mmd-snips{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+.mmd-snips button{font-size:12px;padding:3px 9px;border-radius:8px}
+.mmd-grid{display:grid;grid-template-columns:1fr;gap:10px;flex:1;min-height:0}
+@media(min-width:768px){.mmd-grid{grid-template-columns:1fr 1.25fr}}
+.mmd-pane{display:flex;flex-direction:column;min-height:240px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.mmd-pane-hd{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-bottom:1px solid var(--line);font-size:13px;color:var(--mut);gap:6px;flex-wrap:wrap}
+.mmd-pane-hd button{font-size:12px;padding:2px 8px}
+#mmd_code{flex:1;width:100%;border:none;outline:none;padding:10px;resize:none;background:var(--card);color:var(--tx);font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;min-height:220px}
+#mmd_preview{flex:1;overflow:auto;padding:12px;display:flex;align-items:flex-start;justify-content:center;background:var(--bg)}
+#mmd_preview svg{transform-origin:top center;transition:transform .12s ease}
+.mmd-err{color:var(--warn);background:var(--warnbg);padding:10px;border-radius:8px;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;width:100%}
 </style>
 </head>
 <body>
 <header>
- <h1>值班速查 <span><button id="sync" title="同步雲端資料">🔄</button> <button id="new">＋新增</button> <button id="chgpw" title="變更管理者密碼">🔑 改密碼</button> <button id="cfg" title="連線設定">⚙️</button> <button id="theme">🌓</button></span></h1>
+ <h1>值班速查 <span><button id="sync" title="同步雲端資料">🔄</button> <button id="new">＋新增</button> <button id="chgpw" title="變更管理者密碼">🔑 改密碼</button> <button id="exp_json" title="一鍵匯出 JSON 備份檔">📥 匯出備份</button> <button id="mmd_btn" title="開啟 Mermaid 架構圖／流程圖編輯器">📊 架構圖</button> <button id="cfg" title="連線設定">⚙️</button> <button id="theme">🌓</button></span></h1>
  <input id="q" type="search" placeholder="搜尋：指令、JCL、ABEND、FAQ、流程圖關鍵字（支援模糊搜尋）…" autocomplete="off">
  <div class="tabs" id="tabs"></div>
 </header>
@@ -107,7 +126,7 @@ textarea.mono{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
  <label class="fl" for="s_url">Apps Script 網頁應用程式網址</label>
  <input class="fi" id="s_url" placeholder="https://oncall-proxy.ryoking.workers.dev">
  <label class="fl" for="s_key">團隊查詢密碼（READ_KEY）</label>
- <input class="fi" id="s_key" type="password" placeholder="輸入團隊查詢密碼">
+ <input class="fi" id="s_key" type="password" placeholder="TCBBANK2812">
  <button id="ssave" class="on" style="display:block;width:100%;margin-top:14px;padding:11px">儲存設定並同步資料</button>
  <div class="hint">密碼連續錯誤 5 次將鎖定 API 15 分鐘並寄出告警信。</div>
 </div>
@@ -137,6 +156,77 @@ textarea.mono{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
  <div class="hint" id="pmsg"></div>
 </div>
 
+<!-- 刪除確認視窗 -->
+<div id="del_dlg" class="modal" hidden>
+ <div class="confirm-box">
+  <div class="dh" style="margin-bottom:8px"><b>⚠️ 確認刪除資料</b><button id="del_x">關閉</button></div>
+  <div id="del_text" style="line-height:1.6"></div>
+  <div class="hint" id="del_msg" style="color:var(--warn)"></div>
+  <div class="confirm-acts">
+   <button id="del_cancel">取消</button>
+   <button id="del_confirm" class="danger">🗑️ 確認刪除</button>
+  </div>
+ </div>
+</div>
+
+<!-- Mermaid 架構圖／流程圖編輯器視窗 -->
+<div id="mmd_dlg" class="modal" hidden>
+ <div class="mmd-studio">
+  <div class="dh"><b>📊 架構圖／流程圖編輯器</b><button id="mmd_x">關閉</button></div>
+  <div class="mmd-toolbar">
+   <select id="mmd_tpl" aria-label="範本類型">
+    <option value="arch">系統架構圖 (Flowchart TD)</option>
+    <option value="arch_lr">橫向架構圖 (Flowchart LR)</option>
+    <option value="seq">時序圖 (Sequence)</option>
+    <option value="state">狀態圖 (State)</option>
+    <option value="er">ER 圖 (Entity Relationship)</option>
+    <option value="class">類別圖 (Class)</option>
+    <option value="mindmap">心智圖 (Mindmap)</option>
+   </select>
+   <select id="mmd_theme" aria-label="圖表主題">
+    <option value="default">主題：Default</option>
+    <option value="neutral">主題：Neutral</option>
+    <option value="forest">主題：Forest</option>
+    <option value="dark">主題：Dark</option>
+    <option value="base">主題：Base</option>
+   </select>
+   <button id="mmd_copy">📋 複製語法</button>
+   <button id="mmd_dl_mmd">⬇️ 匯出 .mmd</button>
+   <button id="mmd_dl_svg">🖼️ 匯出 SVG</button>
+   <button id="mmd_dl_png">📷 匯出 PNG</button>
+   <button id="mmd_clear" class="danger">🗑️ 清空</button>
+  </div>
+  <div class="mmd-snips" id="mmd_snips">
+   <button type="button" data-snip="    A[節點名稱]">＋節點 [ ]</button>
+   <button type="button" data-snip="    B{條件判斷}">＋菱形 { }</button>
+   <button type="button" data-snip="    DB[(資料庫)]">＋資料庫 [( )]</button>
+   <button type="button" data-snip="    subgraph 群組名稱&#10;        X[元件1] --> Y[元件2]&#10;    end">＋Subgraph</button>
+   <button type="button" data-snip=" --> ">--&gt;</button>
+   <button type="button" data-snip=" -.-> ">-.-&gt;</button>
+   <button type="button" data-snip=" ==> ">==&gt;</button>
+   <button type="button" data-snip=" -->|說明| ">--&gt;|說明|</button>
+  </div>
+  <div class="mmd-grid">
+   <div class="mmd-pane">
+    <div class="mmd-pane-hd"><span>Mermaid 語法（支援 Tab 縮排，自動暫存）</span><span id="mmd_status">就緒</span></div>
+    <textarea id="mmd_code" spellcheck="false" placeholder="輸入 Mermaid 語法…"></textarea>
+   </div>
+   <div class="mmd-pane">
+    <div class="mmd-pane-hd">
+     <span>即時預覽</span>
+     <span>
+      <button type="button" id="mmd_zout">－</button>
+      <button type="button" id="mmd_z100">100%</button>
+      <button type="button" id="mmd_zin">＋</button>
+     </span>
+    </div>
+    <div id="mmd_preview"></div>
+   </div>
+  </div>
+ </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
 <datalist id="tl"></datalist>
 <script>
 // ===== 若想讓同事免貼網址，可將 /exec 或 Worker 網址填在 DEFAULT_API_URL（密碼請留空）=====
@@ -172,8 +262,8 @@ const DEMO_DATA = [
 
 const TABS=[['all','全部'],['cmd','指令'],['macro','巨集'],['abend','當掉處理'],['faq','FAQ / 流程'],['fav','★ 常用']];
 const SC={
- cmd:{sheet:'指令',f:[['title','標題'],['tags','標籤','','逗號分隔'],['code','指令','ta mono','指令內容，可多行'],['desc','說明'],['note','備註','ta']]},
- macro:{sheet:'巨集',f:[['title','標題'],['tags','標籤','','逗號分隔'],['code','指令','ta mono','指令內容，可多行'],['desc','說明'],['note','備註','ta']]},
+ cmd:{sheet:'指令',f:[['title','標題'],['tags','標籤','','逗號分隔'],['code','指令','ta mono','指令內容，可多行'],['desc','說明','ta','說明內容，可多行'],['note','備註','ta']]},
+ macro:{sheet:'巨集',f:[['title','標題'],['tags','標籤','','逗號分隔'],['code','指令','ta mono','指令內容，可多行'],['desc','說明','ta','說明內容，可多行'],['note','備註','ta']]},
  abend:{sheet:'當掉處理',f:[['title','標題'],['jcl','JCL'],['step','Step','','當掉的 Step'],['abend','ABEND碼'],['tags','標籤','','逗號分隔'],['symptom','症狀','ta'],['steps','處理流程','ta','一行一個步驟'],['mermaid','流程圖（選填）','ta mono','Mermaid 語法，例如 flowchart TD; A-->B'],['owner','處理人員'],['contact','聯絡方式'],['verified','最後驗證','','YYYY-MM-DD'],['note','備註','ta']]},
  faq:{sheet:'FAQ / 流程',f:[['title','問題標題'],['tags','標籤','','逗號分隔'],['desc','問題說明','ta'],['steps','處理／排查步驟','ta','一行一個步驟'],['mermaid','Mermaid 流程圖（選填）','ta mono','flowchart TD\\n  A[開始] --> B{判斷}'],['owner','維護人員'],['verified','最後驗證','','YYYY-MM-DD'],['note','備註提醒','ta']]}
 };
@@ -306,16 +396,17 @@ function card(d){
  if(d.t==='abend'){
   sub='<span class="sub"><span class="abd">'+hl(d.abend)+'</span> '+hl(d.jcl)+(d.step?' ・ '+hl(d.step):'')+'</span>';
   body='<div class="meta"><b>JCL</b><span>'+hl(d.jcl)+'</span><b>當掉 Step</b><span>'+hl(d.step)+'</span><b>處理人員</b><span>'+hl(d.owner)+(d.contact?'（'+hl(d.contact)+'）':'')+'</span><b>最後驗證</b><span>'+esc(d.verified)+'</span></div>'+
-  (d.symptom?'<div class="lbl">症狀</div><div>'+hl(d.symptom)+'</div>':'')+
+  (d.symptom?'<div class="lbl">症狀</div><div class="multiline">'+hl(d.symptom)+'</div>':'')+
   (d.steps&&d.steps.length?'<div class="lbl">處理流程</div><ol>'+d.steps.map(s=>'<li>'+hl(s)+'</li>').join('')+'</ol>':'');
  }else if(d.t==='faq'){
   sub='<span class="sub">'+hl(d.desc)+'</span>';
-  body=(d.desc?'<div class="lbl">說明</div><div>'+hl(d.desc)+'</div>':'')+
+  body=(d.desc?'<div class="lbl">說明</div><div class="multiline">'+hl(d.desc)+'</div>':'')+
   (d.steps&&d.steps.length?'<div class="lbl">處理／排查步驟</div><ol>'+d.steps.map(s=>'<li>'+hl(s)+'</li>').join('')+'</ol>':'')+
   (d.owner||d.verified?'<div class="meta" style="margin-top:8px"><b>維護人員</b><span>'+esc(d.owner||'-')+'</span><b>最後驗證</b><span>'+esc(d.verified||'-')+'</span></div>':'');
  }else{
   sub='<span class="sub">'+hl(d.desc)+'</span>';
-  body='<div class="lbl">指令</div><pre>'+hl(d.code)+'</pre>';
+  body=(d.desc?'<div class="lbl">說明</div><div class="multiline">'+hl(d.desc)+'</div>':'')+
+  '<div class="lbl">指令</div><pre>'+hl(d.code)+'</pre>';
  }
  if(d.mermaid&&String(d.mermaid).trim()){
   body+='<div class="lbl">處理流程圖</div><div class="mmd-box"><div class="mermaid" data-pending="1" data-src="'+esc(d.mermaid)+'">載入流程圖中…</div></div>';
@@ -524,17 +615,7 @@ $('list').addEventListener('click',e=>{
  if(del){
   const item=DATA.find(x=>String(x.id)===del.dataset.del);
   if(!item)return;
-  requireAdmin(async adm=>{
-   if(!confirm('確定要刪除「'+item.title+'」嗎？'))return;
-   del.disabled=true;del.textContent='刪除中…';
-   try{
-    await postToCloud({action:'delete',item:{id:item.id}}, adm);
-    await syncFromCloud();
-   }catch(err){
-    alert('刪除失敗：'+err.message);
-    del.disabled=false;del.textContent='🗑️ 刪除';
-   }
-  });
+  requireAdmin(adm=>openDelDlg(item, adm));
  }
 });
 
@@ -582,12 +663,238 @@ $('psave').onclick=async()=>{
   await postToCloud({action:'change_password',newPass}, {user:adm.user,pass:oldPass});
   setAdmin({user:adm.user,pass:newPass});
   $('pdlg').hidden=true;document.body.style.overflow='';
-  alert('密碼已更新完成');
+  showToast('密碼已更新完成');
  }catch(err){
   $('pmsg').textContent='❌ '+err.message;
  }finally{
   $('psave').disabled=false;$('psave').textContent='更新密碼';
  }
+};
+
+let toastTimer=null;
+function showToast(msg,isWarn=false){
+ const t=$('toast');
+ t.textContent=msg;
+ t.className='toast'+(isWarn?' warn':'');
+ t.hidden=false;
+ clearTimeout(toastTimer);
+ toastTimer=setTimeout(()=>{t.hidden=true},3000);
+}
+
+let pendingDel=null;
+function openDelDlg(item, adm){
+ pendingDel={item, adm};
+ $('del_text').innerHTML='確定要刪除「<b>'+esc(item.title)+'</b>」嗎？<br><span style="color:var(--mut);font-size:13px">刪除後將從雲端試算表移除且無法復原。</span>';
+ $('del_msg').textContent='';
+ $('del_confirm').disabled=false;
+ $('del_confirm').textContent='🗑️ 確認刪除';
+ $('del_dlg').hidden=false;
+ document.body.style.overflow='hidden';
+}
+function closeDelDlg(){
+ $('del_dlg').hidden=true;
+ document.body.style.overflow='';
+ pendingDel=null;
+}
+$('del_x').onclick=closeDelDlg;
+$('del_cancel').onclick=closeDelDlg;
+$('del_confirm').onclick=async()=>{
+ if(!pendingDel)return;
+ const {item, adm}=pendingDel;
+ $('del_confirm').disabled=true;$('del_confirm').textContent='刪除中…';$('del_msg').textContent='';
+ try{
+  await postToCloud({action:'delete',item:{id:item.id}}, adm);
+  closeDelDlg();
+  showToast('已刪除「'+item.title+'」');
+  await syncFromCloud();
+ }catch(err){
+  $('del_msg').textContent='❌ 刪除失敗：'+err.message;
+  $('del_confirm').disabled=false;$('del_confirm').textContent='🗑️ 確認刪除';
+ }
+};
+
+$('exp_json').onclick=()=>{
+ const list=DATA||[];
+ if(!list.length){showToast('目前沒有可匯出的資料',true);return}
+ const payload={exportedAt:new Date().toISOString(),count:list.length,items:list};
+ const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');
+ const d=new Date();
+ const ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ a.href=url;
+ a.download='oncall_backup_'+ds+'.json';
+ document.body.appendChild(a);
+ a.click();
+ a.remove();
+ URL.revokeObjectURL(url);
+ showToast('已匯出 '+list.length+' 筆資料 JSON 備份檔');
+};
+
+const MMD_TPLS={
+ arch:`flowchart TD
+    User([使用者 / 值班人員]) --> Web[GitHub Pages 前端網頁]
+    Web --> Worker[Cloudflare Worker 代理]
+    Worker --> GAS[Google Apps Script API]
+    GAS --> Sheet[(Google Sheets 資料庫)]`,
+ arch_lr:`flowchart LR
+    Client[前端瀏覽器] -->|HTTPS| Proxy[反向代理]
+    Proxy -->|API| Backend[後端服務]
+    Backend --> DB[(資料庫)]`,
+ seq:`sequenceDiagram
+    participant U as 使用者
+    participant W as 前端網頁
+    participant S as 雲端試算表
+    U->>W: 輸入查詢關鍵字
+    W->>S: GET ?key=...
+    S-->>W: 回傳 JSON 資料
+    W-->>U: 顯示速查卡片`,
+ state:`stateDiagram-v2
+    [*] --> 待機中
+    待機中 --> 處理中: 收到告警
+    處理中 --> 已解決: 確認 RC=00
+    處理中 --> 升級通報: 超過 10 分鐘
+    已解決 --> [*]`,
+ er:`erDiagram
+    INCIDENT ||--o{ STEP : contains
+    INCIDENT {
+        string id
+        string title
+        string abend
+    }
+    STEP {
+        int order
+        string action
+    }`,
+ class:`classDiagram
+    class OncallItem {
+        +String id
+        +String title
+        +String[] tags
+        +render()
+    }`,
+ mindmap:`mindmap
+  root((值班維運架構))
+    監控告警
+      主控台 OPENS
+      ABEND 代碼
+    處理流程
+      查詢速查表
+      執行巨集指令
+      聯絡負責人`
+};
+
+let mmdZoom=1, mmdTimer=null;
+function applyMmdZoom(){
+ const svg=$('mmd_preview').querySelector('svg');
+ if(svg)svg.style.transform='scale('+mmdZoom+')';
+}
+async function renderMmdStudio(){
+ const code=$('mmd_code').value.trim();
+ try{localStorage.setItem('oncall_mmd_draft',$('mmd_code').value)}catch(e){}
+ if(!code){$('mmd_preview').innerHTML='<div class="hint">請輸入 Mermaid 語法或從上方選擇範本</div>';$('mmd_status').textContent='空白';return}
+ if(typeof mermaid==='undefined'){$('mmd_preview').innerHTML='<div class="mmd-err">Mermaid 函式庫尚未載入，請確認網路連線</div>';return}
+ $('mmd_status').textContent='繪製中…';
+ try{
+  const th=$('mmd_theme').value||'default';
+  mermaid.initialize({startOnLoad:false,theme:th,securityLevel:'loose'});
+  const id='mmd_st_'+Date.now();
+  const {svg}=await mermaid.render(id,code);
+  $('mmd_preview').innerHTML=svg;
+  applyMmdZoom();
+  $('mmd_status').textContent='已更新';
+ }catch(err){
+  $('mmd_preview').innerHTML='<div class="mmd-err">語法錯誤：\n'+esc(err.message||String(err))+'</div>';
+  $('mmd_status').textContent='語法錯誤';
+ }
+}
+function openMmdStudio(){
+ try{
+  const saved=localStorage.getItem('oncall_mmd_draft');
+  $('mmd_code').value=saved!==null?saved:MMD_TPLS.arch;
+ }catch(e){$('mmd_code').value=MMD_TPLS.arch}
+ $('mmd_theme').value=isDarkMode()?'dark':'default';
+ mmdZoom=1;
+ $('mmd_dlg').hidden=false;
+ document.body.style.overflow='hidden';
+ renderMmdStudio();
+}
+$('mmd_btn').onclick=openMmdStudio;
+$('mmd_x').onclick=()=>{$('mmd_dlg').hidden=true;document.body.style.overflow=''};
+$('mmd_tpl').onchange=()=>{
+ const k=$('mmd_tpl').value;
+ if(MMD_TPLS[k]){$('mmd_code').value=MMD_TPLS[k];renderMmdStudio()}
+};
+$('mmd_theme').onchange=renderMmdStudio;
+$('mmd_code').oninput=()=>{clearTimeout(mmdTimer);mmdTimer=setTimeout(renderMmdStudio,280)};
+$('mmd_code').addEventListener('keydown',e=>{
+ if(e.key==='Tab'){
+  e.preventDefault();
+  const ta=$('mmd_code'),st=ta.selectionStart,en=ta.selectionEnd;
+  ta.value=ta.value.slice(0,st)+'  '+ta.value.slice(en);
+  ta.selectionStart=ta.selectionEnd=st+2;
+  clearTimeout(mmdTimer);mmdTimer=setTimeout(renderMmdStudio,280);
+ }
+});
+$('mmd_snips').onclick=e=>{
+ const b=e.target.closest('[data-snip]');
+ if(!b)return;
+ const ta=$('mmd_code'),snip=b.dataset.snip,st=ta.selectionStart,en=ta.selectionEnd;
+ ta.value=ta.value.slice(0,st)+snip+ta.value.slice(en);
+ ta.focus();
+ ta.selectionStart=ta.selectionEnd=st+snip.length;
+ renderMmdStudio();
+};
+$('mmd_zin').onclick=()=>{mmdZoom=Math.min(2.5,+(mmdZoom+0.2).toFixed(2));applyMmdZoom()};
+$('mmd_zout').onclick=()=>{mmdZoom=Math.max(0.4,+(mmdZoom-0.2).toFixed(2));applyMmdZoom()};
+$('mmd_z100').onclick=()=>{mmdZoom=1;applyMmdZoom()};
+$('mmd_clear').onclick=()=>{$('mmd_code').value='';renderMmdStudio()};
+$('mmd_copy').onclick=()=>{
+ const txt=$('mmd_code').value;
+ const done=()=>showToast('已複製 Mermaid 語法');
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(done,()=>fb(txt,done));
+ else fb(txt,done);
+};
+$('mmd_dl_mmd').onclick=()=>{
+ const blob=new Blob([$('mmd_code').value],{type:'text/plain;charset=utf-8'});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');a.href=url;a.download='diagram.mmd';
+ document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+};
+$('mmd_dl_svg').onclick=()=>{
+ const svg=$('mmd_preview').querySelector('svg');
+ if(!svg){showToast('目前沒有可匯出的圖表',true);return}
+ const xml=new XMLSerializer().serializeToString(svg);
+ const blob=new Blob([xml],{type:'image/svg+xml;charset=utf-8'});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement('a');a.href=url;a.download='diagram.svg';
+ document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+};
+$('mmd_dl_png').onclick=()=>{
+ const svg=$('mmd_preview').querySelector('svg');
+ if(!svg){showToast('目前沒有可匯出的圖表',true);return}
+ const rect=svg.getBoundingClientRect();
+ const w=Math.max(svg.viewBox&&svg.viewBox.baseVal&&svg.viewBox.baseVal.width||rect.width||800,100);
+ const h=Math.max(svg.viewBox&&svg.viewBox.baseVal&&svg.viewBox.baseVal.height||rect.height||600,100);
+ const xml=new XMLSerializer().serializeToString(svg);
+ const img=new Image();
+ const svgBlob=new Blob([xml],{type:'image/svg+xml;charset=utf-8'});
+ const url=URL.createObjectURL(svgBlob);
+ img.onload=()=>{
+  const c=document.createElement('canvas');c.width=w*2;c.height=h*2;
+  const ctx=c.getContext('2d');
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,c.width,c.height);
+  ctx.drawImage(img,0,0,c.width,c.height);
+  URL.revokeObjectURL(url);
+  c.toBlob(b=>{
+   if(!b)return;
+   const pu=URL.createObjectURL(b);
+   const a=document.createElement('a');a.href=pu;a.download='diagram.png';
+   document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(pu);
+  },'image/png');
+ };
+ img.onerror=()=>{URL.revokeObjectURL(url);showToast('匯出 PNG 失敗',true)};
+ img.src=url;
 };
 
 renderTabs();
