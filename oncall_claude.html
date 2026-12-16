@@ -124,7 +124,7 @@ textarea.mono{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
 <div id="sdlg" class="modal" hidden>
  <div class="dh"><b>第一層：團隊連線設定</b><button id="sx">關閉</button></div>
  <label class="fl" for="s_url">Apps Script 網頁應用程式網址</label>
- <input class="fi" id="s_url" placeholder="https://oncall-proxy.ryoking.worker">
+ <input class="fi" id="s_url" placeholder="https://oncall-proxy.ryoking.worker.dev/">
  <label class="fl" for="s_key">團隊查詢密碼（READ_KEY）</label>
  <input class="fi" id="s_key" type="password" placeholder="輸入團隊查詢密碼">
  <button id="ssave" class="on" style="display:block;width:100%;margin-top:14px;padding:11px">儲存設定並同步資料</button>
@@ -230,7 +230,7 @@ textarea.mono{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
 <datalist id="tl"></datalist>
 <script>
 // ===== 若想讓同事免貼網址，可將 /exec 或 Worker 網址填在 DEFAULT_API_URL（密碼請留空）=====
-const DEFAULT_API_URL = 'https://oncall-proxy.ryoking.worker';
+const DEFAULT_API_URL = 'https://oncall-proxy.ryoking.worker.dev/';
 const DEFAULT_API_KEY = '';
 
 const DEMO_DATA = [
