@@ -87,7 +87,7 @@ textarea.mono{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
 </head>
 <body>
 <header>
- <h1>值班速查 <span><button id="sync" title="同步雲端資料">🔄</button> <button id="new">＋新增</button> <button id="chgpw" title="變更管理者密碼">🔑 改密碼</button> <button id="exp_json" title="一鍵匯出 JSON 備份檔">📥 匯出備份</button> <button id="mmd_btn" title="開啟 Mermaid 架構圖／流程圖編輯器">📊 架構圖</button> <button id="cfg" title="連線設定">⚙️</button> <button id="theme">🌓</button></span></h1>
+ <h1>值班速查 <span><button id="sync" title="同步雲端資料">🔄</button> <button id="new">＋新增</button> <button id="chgpw" title="變更管理者密碼">🔑 改密碼</button> <button id="mmd_btn" title="開啟 Mermaid 架構圖／流程圖編輯器">📊 架構圖</button> <button id="cfg" title="連線設定">⚙️</button> <button id="theme">🌓</button></span></h1>
  <input id="q" type="search" placeholder="搜尋：指令、JCL、ABEND、FAQ、流程圖關鍵字（支援模糊搜尋）…" autocomplete="off">
  <div class="tabs" id="tabs"></div>
 </header>
@@ -118,13 +118,20 @@ textarea.mono{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
  <div id="df"></div>
  <button id="dsave" class="on" style="display:block;width:100%;margin-top:14px;padding:11px">💾 儲存到雲端</button>
  <div class="hint" id="dmsg"></div>
+ <div style="margin-top:18px;padding-top:12px;border-top:1px solid var(--line)">
+  <div class="hint" style="margin:0 0 8px"><b>管理者資料備份</b>（僅限已驗證寫入權限之管理者下載）</div>
+  <div class="acts" style="margin-top:0">
+   <button type="button" id="exp_json" title="一鍵匯出 JSON 備份檔">📥 匯出 JSON</button>
+   <button type="button" id="exp_md" title="一鍵匯出 Markdown 備份檔">📝 匯出 Markdown (.md)</button>
+  </div>
+ </div>
 </div>
 
 <!-- 第一層：團隊連線設定視窗 -->
 <div id="sdlg" class="modal" hidden>
  <div class="dh"><b>第一層：團隊連線設定</b><button id="sx">關閉</button></div>
  <label class="fl" for="s_url">Apps Script 網頁應用程式網址</label>
- <input class="fi" id="s_url" placeholder="https://oncall-proxy.ryoking.worker.dev/">
+ <input class="fi" id="s_url" placeholder="https://script.google.com/macros/s/.../exec">
  <label class="fl" for="s_key">團隊查詢密碼（READ_KEY）</label>
  <input class="fi" id="s_key" type="password" placeholder="輸入團隊查詢密碼">
  <button id="ssave" class="on" style="display:block;width:100%;margin-top:14px;padding:11px">儲存設定並同步資料</button>
@@ -230,7 +237,7 @@ textarea.mono{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
 <datalist id="tl"></datalist>
 <script>
 // ===== 若想讓同事免貼網址，可將 /exec 或 Worker 網址填在 DEFAULT_API_URL（密碼請留空）=====
-const DEFAULT_API_URL = 'https://oncall-proxy.ryoking.worker.dev/';
+const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzq0W1sPB_fFDkO2rN2jeGCqGz3i7uLAwc-CdlvAXuFC-txvRrJA-XOgIr7jR2lRJFGww/exec';
 const DEFAULT_API_KEY = '';
 
 const DEMO_DATA = [
@@ -714,22 +721,81 @@ $('del_confirm').onclick=async()=>{
  }
 };
 
-$('exp_json').onclick=()=>{
- const list=DATA||[];
- if(!list.length){showToast('目前沒有可匯出的資料',true);return}
- const payload={exportedAt:new Date().toISOString(),count:list.length,items:list};
- const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'});
+function getBackupDateStr(){
+ const d=new Date();
+ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function triggerDownload(content, filename, mime){
+ const blob=new Blob([content],{type:mime});
  const url=URL.createObjectURL(blob);
  const a=document.createElement('a');
- const d=new Date();
- const ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
  a.href=url;
- a.download='oncall_backup_'+ds+'.json';
+ a.download=filename;
  document.body.appendChild(a);
  a.click();
  a.remove();
  URL.revokeObjectURL(url);
+}
+function buildMarkdownBackup(list){
+ const typeLabel={cmd:'指令',macro:'巨集',abend:'當掉處理',faq:'FAQ / 流程'};
+ const lines=[
+  '# 值班速查備份資料',
+  '',
+  '- 匯出時間：'+new Date().toLocaleString('zh-TW'),
+  '- 總筆數：'+list.length,
+  '',
+  '---',
+  ''
+ ];
+ list.forEach((d,idx)=>{
+  const tName=typeLabel[d.t]||d.t||'未分類';
+  lines.push('## '+(idx+1)+'. '+String(d.title||'未命名').trim()+'（'+tName+'）');
+  lines.push('');
+  if(d.id)lines.push('- **ID**：`'+d.id+'`');
+  if(d.tags&&d.tags.length)lines.push('- **標籤**：'+d.tags.map(t=>'`'+t+'`').join(' '));
+  if(d.jcl)lines.push('- **JCL**：`'+d.jcl+'`');
+  if(d.step)lines.push('- **當掉 Step**：`'+d.step+'`');
+  if(d.abend)lines.push('- **ABEND 代碼**：`'+d.abend+'`');
+  if(d.owner)lines.push('- **處理／維護人員**：'+d.owner+(d.contact?'（'+d.contact+'）':''));
+  if(d.verified)lines.push('- **最後驗證**：'+d.verified);
+  if(d.updated_at||d.updated_by)lines.push('- **最後更新**：'+(d.updated_at||'')+(d.updated_by?' ・ 修改者：'+d.updated_by:''));
+  lines.push('');
+  if(d.desc){lines.push('### 說明');lines.push(String(d.desc));lines.push('');}
+  if(d.symptom){lines.push('### 異常症狀');lines.push(String(d.symptom));lines.push('');}
+  if(d.code){lines.push('### 指令');lines.push('```text');lines.push(String(d.code));lines.push('```');lines.push('');}
+  if(d.steps&&d.steps.length){
+   lines.push('### 處理流程');
+   d.steps.forEach((s,i)=>lines.push((i+1)+'. '+s));
+   lines.push('');
+  }
+  if(d.mermaid&&String(d.mermaid).trim()){
+   lines.push('### 流程圖');
+   lines.push('```mermaid');
+   lines.push(String(d.mermaid).trim());
+   lines.push('```');
+   lines.push('');
+  }
+  if(d.note){lines.push('> 💡 **備註**：'+String(d.note).replace(/\n/g,'\n> '));lines.push('');}
+  lines.push('---');
+  lines.push('');
+ });
+ return lines.join('\n');
+}
+
+$('exp_json').onclick=()=>{
+ if(!getAdmin()){requireAdmin(()=>openDlg(null));return}
+ const list=DATA||[];
+ if(!list.length){showToast('目前沒有可匯出的資料',true);return}
+ const payload={exportedAt:new Date().toISOString(),count:list.length,items:list};
+ triggerDownload(JSON.stringify(payload,null,2),'oncall_backup_'+getBackupDateStr()+'.json','application/json;charset=utf-8');
  showToast('已匯出 '+list.length+' 筆資料 JSON 備份檔');
+};
+$('exp_md').onclick=()=>{
+ if(!getAdmin()){requireAdmin(()=>openDlg(null));return}
+ const list=DATA||[];
+ if(!list.length){showToast('目前沒有可匯出的資料',true);return}
+ triggerDownload(buildMarkdownBackup(list),'oncall_backup_'+getBackupDateStr()+'.md','text/markdown;charset=utf-8');
+ showToast('已匯出 '+list.length+' 筆資料 Markdown 備份檔');
 };
 
 const MMD_TPLS={
